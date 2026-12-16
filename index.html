@@ -2,890 +2,1758 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui">
+  <!-- iPad PWA / 画面拡大・文字選択・システム誤作動防止 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>かんじ れんしゅう あぷり</title>
-  
-  <!-- クレー One（Klee One）フォントを読み込むためのリンクを追加 -->
+
+  <!-- Klee One フォント -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
 
   <style>
-    body { 
-      margin: 0; 
-      /* デフォルトを Klee One に統一し、崩れを防ぐため sans-serif をフォールバックに指定 */
-      font-family: 'Klee One', sans-serif; 
-      background-color: #fffbeb; 
-      color: #334155; 
-      user-select: none; 
+    /* ======================================================================
+       基本設定・端末特性への防衛（選択禁止・ズーム防止・システムスワイプ余白）
+       ====================================================================== */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
       -webkit-user-select: none;
-      overflow: hidden; 
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
       width: 100vw;
       height: 100vh;
-      overscroll-behavior: none; 
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Klee One', sans-serif;
+      background-color: #fffbeb; /* 羞明に配慮した目に優しいクリーム色 */
+      color: #1e293b;
     }
-    .screen { display: none; padding: 20px; box-sizing: border-box; width: 100vw; height: 100vh; }
-    .active { display: flex; flex-direction: column; }
-    
-    /* 共通ボタン / touch-action: none でブラウザの標準タップ挙動を完全に制御 */
-    .btn-main { font-family: 'Klee One', sans-serif; background-color: #10b981; color: white; font-weight: bold; padding: 15px; border-radius: 16px; border: none; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); font-size: 20px; touch-action: none; }
-    .btn-sub { font-family: 'Klee One', sans-serif; background-color: #94a3b8; color: white; font-weight: bold; padding: 12px; border-radius: 16px; border: none; cursor: pointer; font-size: 16px; touch-action: none; }
-    .btn-triple-tap { font-family: 'Klee One', sans-serif; background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; color: #64748b; text-align: center; touch-action: none; }
-    .btn-action { font-family: 'Klee One', sans-serif; background-color: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 14px; touch-action: none; }
-    .btn-action.clear { background-color: #ef4444; }
 
-    /* ① ホーム画面 */
-    #screen-home { align-items: center; justify-content: center; }
-    .title { font-size: 36px; color: #d97706; margin-bottom: 40px; font-weight: bold; }
-    .btn-group { width: 240px; display: flex; flex-direction: column; gap: 15px; }
-    .home-sub-row { display: flex; gap: 10px; width: 100%; }
-    .home-sub-row button { flex: 1; }
-    
-    /* ホーム画面専用の個別ボタン色指定 */
-    .btn-home-history { background-color: #ef4444 !important; }
-    .btn-home-settings { background-color: #3b82f6 !important; }
+    /* 画面端からのシステムスワイプ誤爆を防ぐため上下左右に十分なセーフティ余白を確保 */
+    .screen {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      padding: 44px 40px 48px 40px;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .screen.active {
+      display: flex;
+    }
 
-    /* ② 漢字選択画面 */
-    #screen-list { max-width: 1100px; margin: 0 auto; height: 100vh; justify-content: space-between; padding-bottom: 10px; }
-    .header { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 12vh; gap: 10px; }
-    .view-title { font-size: 22px; color: #b45309; margin: 0; text-align: center; font-weight: bold; }
-    .header-tools { display: flex; gap: 8px; }
-    
-    /* スクロール枠 */
-    .kanji-scroll-box { height: 68vh; overflow-y: auto; background-color: white; border-radius: 16px; padding: 20px; border: 1px solid #e2e8f0; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
-    
-    /* ジャンルごとの見た目 */
-    .genre-section { margin-bottom: 25px; }
-    .genre-title { font-size: 18px; color: #b45309; margin: 0 0 10px 0; padding-left: 8px; border-left: 5px solid #fbbf24; font-weight: bold; }
-    .grid-kanji { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
-    
-    /* 漢字ボタンに Klee One を適用 */
-    .btn-kanji { font-family: 'Klee One', serif; height: 70px; font-weight: bold; border-radius: 12px; border: 3px solid #e2e8f0; background-color: white; cursor: pointer; font-size: 28px; touch-action: none; }
-    .btn-kanji.selected { background-color: #fbbf24; border-color: #d97706; }
-    .footer-list-area { height: 12vh; display: flex; align-items: center; justify-content: center; }
+    /* 共通ボタンスタイル（タップターゲットを大きく、押した瞬間に視覚フィードバック） */
+    button {
+      font-family: 'Klee One', sans-serif;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
 
-    /* ③ 練習画面 */
-    #screen-practice { justify-content: flex-start; gap: 12px; padding: 15px; }
-    /* クレーフォントに合わせて高さやパディングのバランスを再調整 */
-    .top-panel { height: 22vh; display: flex; background-color: white; border-radius: 16px; padding: 10px 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); justify-content: space-around; align-items: center; border: 1px solid #fef3c7; box-sizing: border-box; gap: 8px; }
-    .model-text { font-size: 85px; font-family: 'Klee One', serif; font-weight: bold; color: #1e293b; line-height: 1; }
-    
-    .info-container { display: flex; align-items: center; gap: 10px; }
-    .info-box { background-color: #fef3c7; padding: 6px 12px; border-radius: 12px; border: 1px solid #fde68a; min-width: 150px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
-    .info-reading { font-size: 16px; font-weight: bold; color: #334155; background-color: white; margin: 3px 0 0 0; padding: 2px; border-radius: 6px; white-space: nowrap; }
-    
-    .btn-speak-master { font-family: 'Klee One', sans-serif; background-color: #e0f2fe; border: 2px solid #bae6fd; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: bold; color: #0369a1; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center; line-height: 1.2; touch-action: none; }
-    .btn-speak-master:disabled { opacity: 0.5; cursor: not-allowed; background-color: #f1f5f9; border-color: #e2e8f0; color: #94a3b8; }
+    .btn-primary {
+      background-color: #10b981;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 24px;
+      padding: 18px 32px;
+      border-radius: 20px;
+      box-shadow: 0 5px 0 #059669;
+    }
+    .btn-primary:active:not(:disabled) {
+      box-shadow: 0 2px 0 #059669;
+      transform: translateY(3px);
+    }
+    .btn-primary:disabled {
+      background-color: #cbd5e1;
+      color: #64748b;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
 
-    .tool-box { display: flex; flex-direction: column; gap: 8px; }
-    .btn-tool { font-family: 'Klee One', sans-serif; padding: 8px 16px; font-size: 14px; font-weight: bold; border: 2px solid #cbd5e1; background-color: white; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 5px; touch-action: none; }
-    .btn-tool.active { background-color: #3b82f6; color: white; border-color: #2563eb; }
+    .btn-secondary {
+      background-color: #64748b;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 18px;
+      padding: 14px 20px;
+      border-radius: 16px;
+      box-shadow: 0 4px 0 #475569;
+    }
+    .btn-secondary:active {
+      box-shadow: 0 1px 0 #475569;
+      transform: translateY(3px);
+    }
 
-    /* 下部パネル：6回用 */
-    .bottom-panel { height: 60vh; background-color: rgba(241, 245, 249, 0.6); border-radius: 16px; padding: 12px; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-    .grid-cells { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 12px; width: 100%; height: 100%; }
-    
-    .cell-container { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed #cbd5e1; border-radius: 12px; background-color: #fff; position: relative; box-sizing: border-box; height: 100%; }
-    .cell-num { position: absolute; top: 6px; left: 10px; font-size: 13px; font-weight: bold; color: #94a3b8; z-index: 20; }
-    
-    .canvas-area { position: relative; width: 160px; height: 160px; border: 1px solid #e2e8f0; background-color: #f8fafc; border-radius: 8px; overflow: hidden; }
-    /* 薄いガイド漢字に Klee One を適用 */
-    .canvas-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 110px; color: #e2e8f0; font-family: 'Klee One', serif; pointer-events: none; transition: opacity 0.1s ease; }
-    .guide-h { position: absolute; top: 50%; left: 0; width: 100%; border-top: 1px dashed #e2e8f0; pointer-events: none; }
-    .guide-v { position: absolute; left: 50%; top: 0; height: 100%; border-left: 1px dashed #e2e8f0; pointer-events: none; }
-    canvas { position: absolute; inset: 0; z-index: 10; cursor: crosshair; touch-action: none; }
-    
-    .footer-area { height: 8vh; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-    #btn-next { font-family: 'Klee One', sans-serif; width: 100%; max-width: 450px; background-color: #10b981; color: white; font-weight: bold; padding: 10px; border-radius: 30px; font-size: 20px; border: none; cursor: pointer; box-shadow: 0 10px 15px rgba(16,185,129,0.3); display: none; touch-action: none; }
-    #text-guide { font-size: 15px; color: #94a3b8; margin: 0; font-weight: bold; }
+    /* 誤操作防止のトリプルタップボタン（目立ちすぎず、押した回数が視覚的にわかる） */
+    .btn-triple {
+      background-color: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      color: #475569;
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      min-width: 110px;
+      text-align: center;
+    }
+    .btn-triple .tap-dots {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .btn-triple .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #cbd5e1;
+    }
+    .btn-triple .dot.filled {
+      background-color: #f59e0b;
+    }
 
-    /* ④ りれき一覧画面 */
-    #screen-history-gallery { max-width: 1100px; margin: 0 auto; height: 100vh; justify-content: space-between; padding-bottom: 10px; }
-    .gallery-header { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 12vh; gap: 10px; box-sizing: border-box; }
-    .gallery-title { font-size: 22px; color: #b45309; font-weight: bold; margin: 0; text-align: center; }
-    .gallery-scroll { height: 84vh; overflow-y: auto; background-color: white; border-radius: 16px; border: 1px solid #e2e8f0; padding: 20px; box-sizing: border-box; width: 100%; -webkit-overflow-scrolling: touch; }
-    .gallery-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-    .gallery-item { border: 2px solid #cbd5e1; border-radius: 12px; overflow: hidden; background-color: #fff; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: transform 0.2s; position: relative; }
-    .gallery-item:active { transform: scale(0.95); }
-    .gallery-item img { width: 100%; height: auto; display: block; }
-    .gallery-item-label { background-color: #f1f5f9; text-align: center; padding: 5px; font-weight: bold; font-size: 13px; color: #475569; border-top: 1px solid #cbd5e1; line-height: 1.3; }
-    .gallery-empty { text-align: center; color: #94a3b8; font-size: 18px; font-weight: bold; width: 100%; padding-top: 100px; grid-column: span 4; }
+    /* ======================================================================
+       ① スタート画面（ホーム画面・音声アンロック兼用・ノイズ最小化）
+       ====================================================================== */
+    #screen-home {
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .home-card {
+      background-color: #ffffff;
+      border: 3px solid #fde68a;
+      border-radius: 32px;
+      padding: 44px 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 10px 25px rgba(217, 119, 6, 0.08);
+      max-width: 520px;
+      width: 100%;
+    }
+    .app-title {
+      font-size: 38px;
+      color: #d97706;
+      margin: 0 0 36px 0;
+      font-weight: 600;
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+    .home-start-btn {
+      width: 100%;
+      font-size: 28px;
+      padding: 22px;
+      margin-bottom: 24px;
+    }
+    .home-sub-actions {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+    }
+    .btn-history {
+      flex: 1;
+      background-color: #f59e0b;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 18px;
+      padding: 16px;
+      border-radius: 16px;
+      box-shadow: 0 4px 0 #d97706;
+    }
+    /* 設定ボタンは児童の誤操作を防ぐためトリプルタップ式に統一 */
+    .btn-settings-triple {
+      flex: 1;
+      background-color: #e2e8f0;
+      border: 2px solid #cbd5e1;
+      color: #475569;
+      font-weight: 600;
+      font-size: 16px;
+      padding: 12px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
 
-    /* 全画面共通オーバーレイ */
-    .overlay { display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.85); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
-    .overlay-content { max-width: 90vw; max-height: 85vh; background-color: white; border-radius: 20px; padding: 20px; box-sizing: border-box; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); position: relative; display: flex; flex-direction: column; align-items: center; }
-    .overlay-content img { max-width: 100%; max-height: 70vh; object-fit: contain; border: 1px solid #e2e8f0; border-radius: 10px; }
-    .overlay-close { position: absolute; top: -20px; right: -20px; background-color: #ef4444; color: white; border: none; border-radius: 50%; width: 44px; height: 44px; font-size: 24px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; }
-    .overlay-label { margin-top: 12px; font-size: 20px; font-weight: bold; color: #1e293b; text-align: center; }
+    /* ======================================================================
+       ② 漢字選択画面（構造化・大きなタップ領域）
+       ====================================================================== */
+    .screen-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+    }
+    .screen-title {
+      font-size: 26px;
+      color: #b45309;
+      margin: 0;
+      font-weight: 600;
+      text-align: center;
+    }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-pill {
+      background-color: #3b82f6;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: 16px;
+      box-shadow: 0 3px 0 #2563eb;
+    }
+    .btn-pill.danger {
+      background-color: #ef4444;
+      box-shadow: 0 3px 0 #dc2626;
+    }
 
-    /* ⚙️ 設定ポップアップ用のスタイル */
-    .settings-box { width: 320px; padding: 10px 5px; text-align: center; }
-    .settings-title { font-size: 22px; color: #b45309; font-weight: bold; margin: 0 0 20px 0; }
-    .settings-row { margin-bottom: 25px; text-align: left; }
-    .settings-label { font-size: 16px; font-weight: bold; color: #475569; margin-bottom: 8px; display: block; }
-    .slider-container { display: flex; align-items: center; gap: 15px; background: #f8fafc; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; }
-    input[type="range"] { flex: 1; height: 8px; border-radius: 4px; background: #cbd5e1; accent-color: #3b82f6; cursor: pointer; touch-action: auto !important; }
-    .preview-circle-box { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; background: white; border: 1px solid #cbd5e1; border-radius: 8px; }
-    .preview-circle { background-color: #333333; border-radius: 50%; transition: width 0.1s, height 0.1s; }
+    /* スクロール許可領域 */
+    .scrollable-area {
+      flex: 1;
+      margin: 16px 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      background-color: #ffffff;
+      border-radius: 24px;
+      padding: 24px;
+      border: 2px solid #fde68a;
+    }
+
+    .genre-block {
+      margin-bottom: 28px;
+    }
+    .genre-block:last-child {
+      margin-bottom: 0;
+    }
+    .genre-label {
+      font-size: 20px;
+      color: #92400e;
+      margin: 0 0 12px 0;
+      padding-left: 12px;
+      border-left: 6px solid #f59e0b;
+      font-weight: 600;
+    }
+    .kanji-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 14px;
+    }
+    .btn-kanji-tile {
+      height: 84px;
+      font-size: 36px;
+      font-weight: 600;
+      border-radius: 16px;
+      border: 3px solid #e2e8f0;
+      background-color: #f8fafc;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-kanji-tile.selected {
+      background-color: #fef3c7;
+      border-color: #f59e0b;
+      color: #b45309;
+      box-shadow: 0 4px 0 #d97706;
+    }
+
+    .screen-footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 68px;
+    }
+
+    /* ======================================================================
+       ③ 練習画面（視線誘導・ノイズ除去・6マス反復構造化）
+       ====================================================================== */
+    #screen-practice {
+      gap: 14px;
+    }
+    .practice-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #ffffff;
+      border-radius: 22px;
+      padding: 12px 24px;
+      border: 2px solid #fde68a;
+      min-height: 120px;
+      gap: 16px;
+    }
+
+    .model-display {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .model-char-box {
+      width: 96px;
+      height: 96px;
+      background-color: #fffbeb;
+      border: 2px solid #fcd34d;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 72px;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1;
+    }
+
+    .reading-panel {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background-color: #fef3c7;
+      padding: 10px 16px;
+      border-radius: 16px;
+      border: 1px solid #fde68a;
+    }
+    .reading-texts {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 110px;
+    }
+    .reading-badge {
+      background-color: #ffffff;
+      color: #1e293b;
+      font-size: 18px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .reading-badge.sub {
+      font-size: 15px;
+      color: #475569;
+      background-color: #f8fafc;
+    }
+    .btn-speak {
+      background-color: #e0f2fe;
+      border: 2px solid #7dd3fc;
+      color: #0369a1;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .btn-speak:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .progress-pill {
+      font-size: 18px;
+      font-weight: 600;
+      color: #b45309;
+      background-color: #fef3c7;
+      padding: 10px 18px;
+      border-radius: 20px;
+    }
+
+    .tool-switch {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-tool {
+      padding: 14px 20px;
+      font-size: 18px;
+      font-weight: 600;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      background-color: #f8fafc;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-tool.active {
+      background-color: #3b82f6;
+      border-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #1d4ed8;
+    }
+
+    /* 6マス練習エリア */
+    .practice-board {
+      flex: 1;
+      background-color: #ffffff;
+      border-radius: 24px;
+      padding: 16px;
+      border: 2px solid #e2e8f0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .cell-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 18px;
+      background-color: #f8fafc;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .cell-index {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #64748b;
+      background-color: #ffffff;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cbd5e1;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* 描画キャンバス枠（親サイズに合わせて正方形にフィット） */
+    .canvas-wrapper {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      height: 90%;
+      max-width: 90%;
+      background-color: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    /* 4分割の淡い色分け（うすピンク・うす青・うす黄色・うす紫） */
+    .quadrant-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .quad-tl { background-color: #fff1f5; } /* うすピンク */
+    .quad-tr { background-color: #f0f9ff; } /* うす青 */
+    .quad-bl { background-color: #fefce8; } /* うす黄色 */
+    .quad-br { background-color: #faf5ff; } /* うす紫 */
+
+    .canvas-guide-char {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 150px;
+      font-weight: 600;
+      color: rgba(100, 116, 139, 0.24);
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      line-height: 1;
+      z-index: 2;
+    }
+    .crosshair-h {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      border-top: 1px dashed #cbd5e1;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .crosshair-v {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      height: 100%;
+      border-left: 1px dashed #cbd5e1;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .draw-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .practice-bottom {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .guide-message {
+      font-size: 20px;
+      font-weight: 600;
+      color: #64748b;
+      margin: 0;
+    }
+    #btn-next-kanji {
+      display: none;
+      width: 100%;
+      max-width: 480px;
+      font-size: 24px;
+      padding: 14px 32px;
+      border-radius: 28px;
+    }
+
+    /* ======================================================================
+       ④ りれき一覧画面
+       ====================================================================== */
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 20px;
+    }
+    .history-card {
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      overflow: hidden;
+      background-color: #ffffff;
+      cursor: pointer;
+    }
+    .history-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .history-caption {
+      background-color: #f8fafc;
+      padding: 10px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: #334155;
+      border-top: 1px solid #e2e8f0;
+    }
+    .empty-notice {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 20px;
+      font-weight: 600;
+      padding: 80px 20px;
+      grid-column: 1 / -1;
+    }
+
+    /* ======================================================================
+       ⑤ 設定画面（ガイドブック推奨：全画面・左右分割レイアウト＋プレビュー）
+       ====================================================================== */
+    #screen-settings {
+      background-color: #f8fafc;
+    }
+    .settings-split {
+      flex: 1;
+      display: flex;
+      gap: 24px;
+      margin-top: 16px;
+      min-height: 0;
+    }
+    .settings-left {
+      flex: 1;
+      background-color: #ffffff;
+      border-radius: 24px;
+      padding: 24px;
+      border: 2px solid #cbd5e1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .settings-right {
+      flex: 1;
+      background-color: #fffbeb;
+      border-radius: 24px;
+      padding: 24px;
+      border: 2px solid #fde68a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .setting-item label {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .setting-control-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background-color: #f8fafc;
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
+    }
+    input[type="range"] {
+      flex: 1;
+      height: 10px;
+      accent-color: #3b82f6;
+      touch-action: pan-x;
+    }
+    .option-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-opt {
+      flex: 1;
+      min-width: 110px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      background-color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      color: #475569;
+    }
+    .btn-opt.active {
+      background-color: #3b82f6;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .preview-box {
+      width: 220px;
+      height: 220px;
+      background-color: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .preview-char {
+      font-size: 185px;
+      color: rgba(100, 116, 139, 0.24);
+      font-weight: 600;
+      line-height: 1;
+      z-index: 2;
+    }
+    .preview-stroke-sample {
+      position: absolute;
+      width: 140px;
+      background-color: #1e293b;
+      border-radius: 999px;
+      transform: rotate(-12deg);
+      z-index: 4;
+    }
+    .preview-char {
+      font-size: 160px;
+      color: #e2e8f0;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .preview-stroke-sample {
+      position: absolute;
+      width: 140px;
+      background-color: #1e293b;
+      border-radius: 999px;
+      transform: rotate(-12deg);
+    }
+
+    /* ======================================================================
+       共通モーダル（拡大プレビュー・確認ダイアログ ※alert/confirm不使用）
+       ====================================================================== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.75);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      background-color: #ffffff;
+      border-radius: 24px;
+      padding: 28px;
+      max-width: 90vw;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .modal-card img {
+      max-width: 100%;
+      max-height: 62vh;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+    }
+    .modal-text {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1e293b;
+      text-align: center;
+      margin: 0;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      justify-content: center;
+    }
   </style>
 </head>
 <body>
 
-  <div id="screen-home" class="screen active">
-    <h1 class="title">かんじ れんしゅう あぷり</h1>
-    <div class="btn-group">
-      <button class="btn-main" onclick="goToTransit()">スタート 🚀</button>
-      <div class="home-sub-row">
-        <button class="btn-sub btn-home-history" onclick="openHistoryGallery()">りれき 📷</button>
-        <button class="btn-sub btn-home-settings" onclick="openSettingsModal()">せってい ⚙️</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="screen-list" class="screen">
-    <div class="header">
-      <button class="btn-triple-tap" onclick="handleTripleTap(this, () => { exitAndResetKanji(); changeScreen('HOME'); })">🏠 もどる<br><span style="font-size:9px;color:#94a3b8;">(3かい とんとん)</span></button>
-      <h2 class="view-title">れんしゅうする かんじを えらぼう</h2>
-      <div class="header-tools">
-        <button class="btn-action" onclick="selectAllKanji()">ぜんぶえらぶ</button>
-        <button class="btn-action clear" onclick="clearAllKanji()">クリア</button>
-      </div>
-    </div>
-    
-    <div class="kanji-scroll-box" id="kanji-selector-box"></div>
-    
-    <div class="footer-list-area">
-      <button class="btn-main" id="btn-start-practice" onclick="startPractice()" disabled style="background-color: #cbd5e1; color: #64748b; cursor: not-allowed; padding: 12px 50px; border-radius: 30px;">れんしゅうを はじめる (0文字)</button>
-    </div>
-  </div>
-
-  <div id="screen-practice" class="screen">
-    <div class="top-panel">
-      <button class="btn-triple-tap" onclick="handleTripleTap(this, () => { exitAndResetKanji(); changeScreen('KANJI_LIST'); })">↩ やめる<br><span style="font-size:9px;color:#94a3b8;">(3かい とんとん)</span></button>
-
-      <div style="text-align: center;">
-        <span class="model-text" id="practice-model">一</span>
-      </div>
-
-      <div class="info-container">
-        <div class="info-box">
-          <h3 style="margin:0; font-size:12px; color:#92400e;">よみかた</h3>
-          <p class="info-reading" id="practice-reading">いち</p>
-          <p class="info-reading" id="practice-reading2" style="display:none; color:#475569; background-color:#f1f5f9; border:1px solid #e2e8f0;"></p>
-          <p id="practice-progress" style="font-size:11px; color:#64748b; margin:4px 0 0 0;">進捗: 1 / 1</p>
-        </div>
-        <button id="btn-master-speak" class="btn-speak-master" onclick="triggerMasterSpeak()">
-          よみかた<br>🔊
+  <!-- ① スタート画面（ホーム画面） -->
+  <section id="screen-home" class="screen active">
+    <div class="home-card">
+      <h1 class="app-title">かんじ れんしゅう あぷり</h1>
+      <button class="btn-primary home-start-btn" onclick="handleStartApp()">スタート 🚀</button>
+      <div class="home-sub-actions">
+        <button class="btn-history" onclick="openHistoryScreen()">りれき 📷</button>
+        <button class="btn-settings-triple" onclick="handleTripleTap(this, openSettingsScreen)">
+          <span>せってい ⚙️ (3かい)</span>
+          <div class="tap-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
         </button>
       </div>
+    </div>
+  </section>
 
-      <div class="tool-box">
-        <button id="tool-pen" class="btn-tool active" onclick="setTool('pen')">✏️ ペン</button>
-        <button id="tool-eraser" class="btn-tool" onclick="setTool('eraser')">🧽 けしごむ</button>
+  <!-- ② 漢字選択画面 -->
+  <section id="screen-list" class="screen">
+    <header class="screen-header">
+      <button class="btn-triple" onclick="handleTripleTap(this, () => { resetSession(); switchScreen('home'); })">
+        🏠 もどる (3かい)
+        <div class="tap-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      </button>
+      <h2 class="screen-title">れんしゅうする かんじを えらぼう</h2>
+      <div class="header-actions">
+        <button class="btn-pill" onclick="selectAllKanji()">ぜんぶえらぶ</button>
+        <button class="btn-pill danger" onclick="clearAllKanji()">クリア</button>
       </div>
-    </div>
+    </header>
 
-    <div class="bottom-panel" id="practice-bg-panel">
-      <div class="grid-cells" id="cells-container"></div>
-    </div>
+    <div class="scrollable-area" id="kanji-list-container"></div>
 
-    <div class="footer-area">
-      <button id="btn-next" onclick="captureAndNextKanji()">つぎの かんじへ ➡️</button>
-      <p id="text-guide">6この ます ぜんぶに かいてみよう！</p>
-    </div>
-  </div>
+    <footer class="screen-footer">
+      <button id="btn-start-practice" class="btn-primary" disabled onclick="startPractice()" style="padding: 16px 48px; border-radius: 30px;">
+        れんしゅうを はじめる (0もじ)
+      </button>
+    </footer>
+  </section>
 
-  <div id="screen-history-gallery" class="screen">
-    <div class="gallery-header">
-      <button class="btn-sub" onclick="changeScreen('HOME')" style="padding: 12px 20px;">🏠 ホームにもどる</button>
-      <h2 class="gallery-title">れんしゅうの りれき 📷</h2>
-      <button class="btn-action clear" onclick="clearHistoryGallery()" style="padding: 12px 20px; border-radius: 12px;">りれきを消す</button>
-    </div>
-    <div class="gallery-scroll">
-      <div class="gallery-grid" id="gallery-items-grid"></div>
-    </div>
-  </div>
+  <!-- ③ 練習画面 -->
+  <section id="screen-practice" class="screen">
+    <header class="practice-top">
+      <button class="btn-triple" onclick="handleTripleTap(this, () => { resetSession(); switchScreen('list'); })">
+        ↩ やめる (3かい)
+        <div class="tap-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      </button>
 
-  <div id="gallery-overlay" class="overlay" onclick="closeOverlay()">
-    <div class="overlay-content" onclick="event.stopPropagation()">
-      <button class="overlay-close" onclick="closeOverlay()">❌</button>
-      <img id="overlay-img" src="" alt="拡大表示">
-      <div id="overlay-label" class="overlay-label">漢字の名前</div>
-    </div>
-  </div>
+      <div class="model-display">
+        <div class="model-char-box" id="practice-model-char">一</div>
+        <div class="reading-panel">
+          <div class="reading-texts">
+            <div class="reading-badge" id="practice-reading-1">いち</div>
+            <div class="reading-badge sub" id="practice-reading-2" style="display:none;"></div>
+          </div>
+          <button id="btn-speak-reading" class="btn-speak" onclick="speakCurrentKanji()">
+            よみかた<br>🔊
+          </button>
+        </div>
+      </div>
 
-  <div id="settings-overlay" class="overlay" onclick="closeSettingsModal()">
-    <div class="overlay-content" onclick="event.stopPropagation()">
-      <button class="overlay-close" onclick="closeSettingsModal()">❌</button>
-      <div class="settings-box">
-        <h2 class="settings-title">あぷりの せってい ⚙️</h2>
-        
-        <div class="settings-row">
-          <label class="settings-label">✏️ ペンの ふとさ</label>
-          <div class="slider-container">
-            <input type="range" id="pen-width-slider" min="2" max="20" value="6" oninput="updatePenWidthPreview(this.value)">
-            <div class="preview-circle-box">
-              <div id="pen-preview-circle" class="preview-circle"></div>
-            </div>
+      <div class="progress-pill" id="practice-progress-text">1 / 1 もじ</div>
+
+      <div class="tool-switch">
+        <button id="btn-tool-pen" class="btn-tool active" onclick="selectTool('pen')">✏️ ペン</button>
+        <button id="btn-tool-eraser" class="btn-tool" onclick="selectTool('eraser')">🧽 けしごむ</button>
+      </div>
+    </header>
+
+    <main class="practice-board" id="practice-board-grid"></main>
+
+    <footer class="practice-bottom">
+      <p class="guide-message" id="practice-guide-msg">6この ます ぜんぶに かいてみよう！</p>
+      <button id="btn-next-kanji" class="btn-primary" onclick="completeCurrentKanji()">つぎの かんじへ ➡️</button>
+    </footer>
+  </section>
+
+  <!-- ④ りれき一覧画面 -->
+  <section id="screen-history" class="screen">
+    <header class="screen-header">
+      <button class="btn-secondary" onclick="switchScreen('home')">🏠 ホームにもどる</button>
+      <h2 class="screen-title">れんしゅうの りれき 📷</h2>
+      <button class="btn-pill danger" onclick="confirmClearHistory()">りれきを けす</button>
+    </header>
+
+    <div class="scrollable-area">
+      <div class="history-grid" id="history-grid-container"></div>
+    </div>
+  </section>
+
+  <!-- ⑤ 設定画面（全画面・左右分割プレビュー付き） -->
+  <section id="screen-settings" class="screen">
+    <header class="screen-header">
+      <h2 class="screen-title">せんせいよう せってい ⚙️</h2>
+      <button class="btn-primary" onclick="switchScreen('home')" style="padding: 12px 32px; font-size: 20px;">かんりょう ✔</button>
+    </header>
+
+    <div class="settings-split">
+      <div class="settings-left">
+        <div class="setting-item">
+          <label>✏️ ペンの ふとさ（<span id="setting-pen-val">8</span>px）</label>
+          <div class="setting-control-row">
+            <span style="font-size:14px;">ほそい</span>
+            <input type="range" id="input-pen-width" min="4" max="20" step="1" value="8" oninput="updatePenSetting(this.value)">
+            <span style="font-size:14px;">ふとい</span>
           </div>
         </div>
 
-        <button class="btn-main" onclick="closeSettingsModal()" style="width:100%; padding:10px; font-size:16px; border-radius:12px;">とじる</button>
+        <div class="setting-item">
+          <label>🔊 こうかおん（かいたとき・かんりょうじ）</label>
+          <div class="option-group">
+            <button id="opt-sound-on" class="btn-opt active" onclick="updateSoundSetting(true)">おと あり</button>
+            <button id="opt-sound-off" class="btn-opt" onclick="updateSoundSetting(false)">おと なし</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label>🎨 はいけいの いろ（まぶしさ調整）</label>
+          <div class="option-group">
+            <button id="opt-bg-cream" class="btn-opt active" onclick="updateBgSetting('#fffbeb')">クリーム</button>
+            <button id="opt-bg-white" class="btn-opt" onclick="updateBgSetting('#ffffff')">しろ</button>
+            <button id="opt-bg-mint" class="btn-opt" onclick="updateBgSetting('#f0fdf4')">うすみどり</button>
+          </div>
+        </div>
+
+        <div class="setting-item" style="margin-top: auto; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+          <label>🗑️ データの しょきか</label>
+          <button class="btn-pill danger" onclick="confirmResetAllData()" style="width: 100%;">せっていと りれきを すべて消す</button>
+        </div>
       </div>
+
+      <div class="settings-right">
+        <div style="font-size: 18px; font-weight: 600; color: #b45309;">マスの プレビュー</div>
+        <div class="preview-box" id="settings-preview-box">
+          <div class="quadrant-grid">
+            <div class="quad-tl"></div>
+            <div class="quad-tr"></div>
+            <div class="quad-bl"></div>
+            <div class="quad-br"></div>
+          </div>
+          <div class="crosshair-h"></div>
+          <div class="crosshair-v"></div>
+          <div class="preview-char">漢</div>
+          <div class="preview-stroke-sample" id="settings-preview-stroke" style="height: 8px;"></div>
+        </div>
+        <div style="font-size: 15px; color: #64748b; text-align: center;">
+          1〜2マスめ：なぞりがき<br>
+          3〜4マスめ：さわると きえる<br>
+          5〜6マスめ：じぶんで かく
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 共通モーダル（拡大表示・確認メッセージ用 ※alert/confirm不使用） -->
+  <div id="custom-modal" class="modal-backdrop" onclick="closeModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <img id="modal-image" src="" alt="拡大画像" style="display:none;">
+      <p id="modal-message" class="modal-text"></p>
+      <div class="modal-actions" id="modal-buttons"></div>
     </div>
   </div>
 
   <script>
-    // 💡 iPad Safari完全固定ガード
-    (function() {
-      document.addEventListener('touchmove', function(e) {
-        let isScrollableArea = e.target.closest('.kanji-scroll-box') || e.target.closest('.gallery-scroll');
-        if (!isScrollableArea) {
+    /* ======================================================================
+       1. ブラウザ固有の誤操作・ズーム・システムスワイプ完全防止
+       ====================================================================== */
+    (function preventBrowserGestures() {
+      // ピンチズーム防止（Safari独自イベント）
+      document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+
+      // スクロール可能領域以外でのタッチムーブを完全に抑止
+      document.addEventListener('touchmove', (e) => {
+        if (!e.target.closest('.scrollable-area') && !e.target.closest('.settings-left')) {
           e.preventDefault();
         }
       }, { passive: false });
-
-      let lastTouchEnd = 0;
-      document.addEventListener('touchend', function(e) {
-        let now = (new Date()).getTime();
-        if (now - lastTouchEnd <= 300 && !e.target.classList.contains('btn-triple-tap')) {
-          e.preventDefault();
-        }
-        lastTouchEnd = now;
-      }, false);
     })();
 
-    // 💡 【修正・確定版】漢字データ
+    /* ======================================================================
+       2. Web Audio API による即時効果音シンセサイザー（外部音声ファイル不使用）
+       ====================================================================== */
+    let audioCtx = null;
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        // 音声合成（読み上げ）のロック解除
+        if ('speechSynthesis' in window) {
+          const dummy = new SpeechSynthesisUtterance('');
+          window.speechSynthesis.speak(dummy);
+        }
+      } catch (e) {
+        console.warn('Audio unlock skipped:', e);
+      }
+    }
+
+    function playTone(freq, duration, type = 'sine', delay = 0, gainVal = 0.18) {
+      if (!appSettings.soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        console.warn('Sound play error:', e);
+      }
+    }
+
+    // 1マス書き終えたときの即時強化音（心地よいピンポン音）
+    function playCellSuccessSound() {
+      playTone(659.25, 0.14, 'sine', 0, 0.15);     // ミ
+      playTone(880.00, 0.24, 'sine', 0.10, 0.18);  // ラ
+    }
+
+    // 短くタップして1画消したときの軽いフィードバック音
+    function playUndoTapSound() {
+      playTone(523.25, 0.08, 'sine', 0, 0.12);
+      playTone(392.00, 0.10, 'sine', 0.05, 0.12);
+    }
+
+    // 6マスすべて書き終えたときの達成ファンファーレ（最終フィードバック）
+    function playKanjiCompleteFanfare() {
+      playTone(523.25, 0.14, 'triangle', 0, 0.2);    // ド
+      playTone(659.25, 0.14, 'triangle', 0.12, 0.2); // ミ
+      playTone(783.99, 0.14, 'triangle', 0.24, 0.2); // ソ
+      playTone(1046.50, 0.45, 'triangle', 0.36, 0.25); // 高いド
+    }
+
+    /* ======================================================================
+       3. 小学校1年生の漢字データ（学習内容そのまま保持）
+       ====================================================================== */
     const KANJI_DATA = [
-      { id: '1', char: '一', reading: 'いち', reading2: 'ひと(つ)', genre: '数・曜日' }, 
+      { id: '1', char: '一', reading: 'いち', reading2: 'ひと(つ)', genre: '数・曜日' },
       { id: '2', char: '二', reading: 'に', reading2: 'ふた(つ)', genre: '数・曜日' },
-      { id: '3', char: '三', reading: 'さん', reading2: 'み(っつ)', genre: '数・曜日' }, 
-      { id: '4', char: '四', reading: 'し', reading2: 'よ（っつ）', genre: '数・曜日' },
-      { id: '5', char: '五', reading: 'ご', reading2: 'いつ(つ)', genre: '数・曜日' }, 
+      { id: '3', char: '三', reading: 'さん', reading2: 'み(っつ)', genre: '数・曜日' },
+      { id: '4', char: '四', reading: 'し', reading2: 'よ(っつ)', genre: '数・曜日' },
+      { id: '5', char: '五', reading: 'ご', reading2: 'いつ(つ)', genre: '数・曜日' },
       { id: '6', char: '六', reading: 'ろく', reading2: 'む(っつ)', genre: '数・曜日' },
-      { id: '7', char: '七', reading: 'しち', reading2: 'なな（つ）', genre: '数・曜日' }, 
-      { id: '8', char: '八', reading: 'はち', reading2: 'や（っつ）', genre: '数・曜日' },
-      { id: '9', char: '九', reading: 'きゅう', reading2: 'ここの（つ）', genre: '数・曜日' }, 
+      { id: '7', char: '七', reading: 'しち', reading2: 'なな(つ)', genre: '数・曜日' },
+      { id: '8', char: '八', reading: 'はち', reading2: 'や(っつ)', genre: '数・曜日' },
+      { id: '9', char: '九', reading: 'きゅう', reading2: 'ここの(つ)', genre: '数・曜日' },
       { id: '10', char: '十', reading: 'じゅう', reading2: 'とお', genre: '数・曜日' },
-      { id: '11', char: '百', reading: 'ひゃく', genre: '数・曜日' }, 
+      { id: '11', char: '百', reading: 'ひゃく', genre: '数・曜日' },
       { id: '12', char: '千', reading: 'せん', genre: '数・曜日' },
-      { id: '13', char: '円', reading: 'えん', genre: '数・曜日' }, 
+      { id: '13', char: '円', reading: 'えん', genre: '数・曜日' },
       { id: '14', char: '日', reading: 'ひ', reading2: 'にち', genre: '数・曜日' },
-      { id: '15', char: '月', reading: 'つき', reading2: 'げつ', genre: '数・曜日' }, 
+      { id: '15', char: '月', reading: 'つき', reading2: 'げつ', genre: '数・曜日' },
       { id: '16', char: '火', reading: 'ひ', reading2: 'か', genre: '数・曜日' },
-      { id: '17', char: '水', reading: 'みず', reading2: 'すい', genre: '数・曜日' }, 
+      { id: '17', char: '水', reading: 'みず', reading2: 'すい', genre: '数・曜日' },
       { id: '18', char: '木', reading: 'き', reading2: 'もく', genre: '数・曜日' },
-      { id: '19', char: '金', reading: 'かね', reading2: 'きん', genre: '数・曜日' }, 
+      { id: '19', char: '金', reading: 'かね', reading2: 'きん', genre: '数・曜日' },
       { id: '20', char: '土', reading: 'つち', reading2: 'ど', genre: '数・曜日' },
-      { id: '21', char: '山', reading: 'やま', reading2: 'さん', genre: '自然' }, 
+      { id: '21', char: '山', reading: 'やま', reading2: 'さん', genre: '自然' },
       { id: '22', char: '川', reading: 'かわ', genre: '自然' },
-      { id: '23', char: '石', reading: 'いし', reading2: 'せき', genre: '自然' }, 
+      { id: '23', char: '石', reading: 'いし', reading2: 'せき', genre: '自然' },
       { id: '24', char: '竹', reading: 'たけ', genre: '自然' },
-      { id: '25', char: '田', reading: 'た', reading2: 'でん', genre: '自然' }, 
+      { id: '25', char: '田', reading: 'た', reading2: 'でん', genre: '自然' },
       { id: '26', char: '花', reading: 'はな', reading2: 'か', genre: '自然' },
-      { id: '27', char: '草', reading: 'くさ', reading2: 'そう', genre: '自然' }, 
+      { id: '27', char: '草', reading: 'くさ', reading2: 'そう', genre: '自然' },
       { id: '28', char: '林', reading: 'はやし', reading2: 'りん', genre: '自然' },
-      { id: '29', char: '森', reading: 'もり', reading2: 'しん', genre: '自然' }, 
-      { id: '30', char: '天', reading: 'てん', reading2: 'てん', genre: '自然' },
-      { id: '31', char: '空', reading: 'そら', reading2: 'くう', genre: '自然' }, 
+      { id: '29', char: '森', reading: 'もり', reading2: 'しん', genre: '自然' },
+      { id: '30', char: '天', reading: 'てん', genre: '自然' },
+      { id: '31', char: '空', reading: 'そら', reading2: 'くう', genre: '自然' },
       { id: '32', char: '雨', reading: 'あめ', reading2: 'う', genre: '自然' },
-      { id: '33', char: '虫', reading: 'むし', reading2: 'ちゅう', genre: '自然' }, 
+      { id: '33', char: '虫', reading: 'むし', reading2: 'ちゅう', genre: '自然' },
       { id: '34', char: '貝', reading: 'かい', genre: '自然' },
-      { id: '35', char: '上', reading: 'うえ', reading2: 'じょう', genre: '向き' }, 
+      { id: '35', char: '上', reading: 'うえ', reading2: 'じょう', genre: '向き' },
       { id: '36', char: '下', reading: 'した', reading2: 'か', genre: '向き' },
-      { id: '37', char: '左', reading: 'ひだり', reading2: 'さ', genre: '向き' }, 
+      { id: '37', char: '左', reading: 'ひだり', reading2: 'さ', genre: '向き' },
       { id: '38', char: '右', reading: 'みぎ', reading2: 'う', genre: '向き' },
-      { id: '39', char: '中', reading: 'なか', reading2: 'ちゅう', genre: '向き' }, 
+      { id: '39', char: '中', reading: 'なか', reading2: 'ちゅう', genre: '向き' },
       { id: '40', char: '出', reading: 'で(る)', reading2: 'しゅつ', genre: '向き' },
-      { id: '41', char: '入', reading: 'はい(る)', reading2: 'にゅう', genre: '向き' }, 
-      { id: '42', char: '立', reading: 'た(つ)', reading2: 'りつ', genre: '向き' }, 
-      { id: '43', char: '先', reading: 'さき', reading2: 'せん', genre: '向き' }, 
+      { id: '41', char: '入', reading: 'はい(る)', reading2: 'にゅう', genre: '向き' },
+      { id: '42', char: '立', reading: 'た(つ)', reading2: 'りつ', genre: '向き' },
+      { id: '43', char: '先', reading: 'さき', reading2: 'せん', genre: '向き' },
       { id: '44', char: '早', reading: 'はや(い)', reading2: 'そう', genre: '向き' },
-      { id: '45', char: '赤', reading: 'あか', reading2: 'せき', genre: '色' }, 
-      { id: '46', solid: '白', char: '白', reading: 'しろ', reading2: 'はく', genre: '色' },
-      { id: '47', char: '青', reading: 'あお', reading2: 'せい', genre: '色' }, 
+      { id: '45', char: '赤', reading: 'あか', reading2: 'せき', genre: '色' },
+      { id: '46', char: '白', reading: 'しろ', reading2: 'はく', genre: '色' },
+      { id: '47', char: '青', reading: 'あお', reading2: 'せい', genre: '色' },
       { id: '49', char: '大', reading: 'おお(きい)', reading2: 'だい', genre: '大きさ' },
-      { id: '51', char: '小', reading: 'ちい(さい)', reading2: 'しょう', genre: '大きさ' }, 
+      { id: '51', char: '小', reading: 'ちい(さい)', reading2: 'しょう', genre: '大きさ' },
       { id: '60', char: '口', reading: 'くち', reading2: 'こう', genre: '体の部位' },
-      { id: '65', char: '耳', reading: 'みみ', reading2: 'じ', genre: '体の部位' }, 
+      { id: '65', char: '耳', reading: 'みみ', reading2: 'じ', genre: '体の部位' },
       { id: '67', char: '手', reading: 'て', reading2: 'しゅ', genre: '体の部位' },
-      { id: '80', char: '目', reading: 'め', reading2: 'もく', genre: '体の部位' }, 
+      { id: '80', char: '目', reading: 'め', reading2: 'もく', genre: '体の部位' },
       { id: '52', char: '王', reading: 'おう', genre: 'その他' },
-      { id: '53', char: '音', reading: 'おと', reading2: 'おん', genre: 'その他' }, 
+      { id: '53', char: '音', reading: 'おと', reading2: 'おん', genre: 'その他' },
       { id: '54', char: '学', reading: 'まな(ぶ)', reading2: 'がく', genre: 'その他' },
-      { id: '55', char: '気', reading: 'き', genre: 'その他' }, 
+      { id: '55', char: '気', reading: 'き', genre: 'その他' },
       { id: '56', char: '休', reading: 'やす(む)', reading2: 'きゅう', genre: 'その他' },
-      { id: '57', char: '玉', reading: 'たま', genre: 'その他' }, 
+      { id: '57', char: '玉', reading: 'たま', genre: 'その他' },
       { id: '58', char: '犬', reading: 'いぬ', reading2: 'けん', genre: 'その他' },
-      { id: '59', char: '見', reading: 'み(る)', reading2: 'けん', genre: 'その他' }, 
+      { id: '59', char: '見', reading: 'み(る)', reading2: 'けん', genre: 'その他' },
       { id: '61', char: '校', reading: 'こう', genre: 'その他' },
-      { id: '62', char: '子', reading: 'こ', reading2: 'し', genre: 'その他' }, 
+      { id: '62', char: '子', reading: 'こ', reading2: 'し', genre: 'その他' },
       { id: '63', char: '糸', reading: 'いと', genre: 'その他' },
-      { id: '64', char: '字', reading: 'じ', genre: 'その他' }, 
+      { id: '64', char: '字', reading: 'じ', genre: 'その他' },
       { id: '66', char: '車', reading: 'くるま', reading2: 'しゃ', genre: 'その他' },
-      { id: '68', char: '女', reading: 'おんな', reading2: 'じょ', genre: 'その他' }, 
+      { id: '68', char: '女', reading: 'おんな', reading2: 'じょ', genre: 'その他' },
       { id: '69', char: '人', reading: 'ひと', reading2: 'じん', genre: 'その他' },
-      { id: '70', char: '正', reading: 'ただ(しい)', reading2: 'せい', genre: 'その他' }, 
-      { id: '71', char: '生', reading: 'い(きる)', reading2: 'せい', genre: '中心' }, 
-      { id: '72', char: '夕', reading: 'ゆうがた', reading2: 'せき', genre: 'その他' }, 
+      { id: '70', char: '正', reading: 'ただ(しい)', reading2: 'せい', genre: 'その他' },
+      { id: '71', char: '生', reading: 'い(きる)', reading2: 'せい', genre: 'その他' },
+      { id: '72', char: '夕', reading: 'ゆうがた', reading2: 'せき', genre: 'その他' },
       { id: '73', char: '村', reading: 'むら', reading2: 'そん', genre: 'その他' },
-      { id: '74', char: '男', reading: 'おとこ', reading2: 'だん', genre: 'その他' }, 
+      { id: '74', char: '男', reading: 'おとこ', reading2: 'だん', genre: 'その他' },
       { id: '75', char: '町', reading: 'まち', reading2: 'ちょう', genre: 'その他' },
-      { id: '76', char: '年', reading: 'とし', reading2: 'ねん', genre: 'その他' }, 
+      { id: '76', char: '年', reading: 'とし', reading2: 'ねん', genre: 'その他' },
       { id: '77', char: '文', reading: 'ぶん', reading2: 'もん', genre: 'その他' },
-      { id: '78', char: '本', reading: 'ほん', genre: 'その他' }, 
-      { id: '79', char: '名', reading: 'な（まえ）', reading2: 'めい', genre: 'その他' },
-      { id: '81', char: '力', reading: 'ちしから', reading2: 'りょく', genre: 'その他' }
+      { id: '78', char: '本', reading: 'ほん', genre: 'その他' },
+      { id: '79', char: '名', reading: 'な(まえ)', reading2: 'めい', genre: 'その他' },
+      { id: '81', char: '力', reading: 'ちから', reading2: 'りょく', genre: 'その他' }
     ];
 
-    const UNIQUE_KANJI_DATA = [];
-    const seenChars = new Set();
-    KANJI_DATA.forEach(item => {
-      if (!seenChars.has(item.char)) {
-        seenChars.add(item.char);
-        UNIQUE_KANJI_DATA.push(item);
-      }
-    });
-    
     const GENRES = ['数・曜日', '自然', '向き', '色', '大きさ', '体の部位', 'その他'];
-    const MODES = ['trace','trace','fade-on-touch','fade-on-touch','blank','blank'];
-    const MAX_HISTORY_COUNT = 50;
-    
-    let selectedIds = [];
-    let currentIndex = 0;
-    let cellStates = new Array(6).fill(false);
-    let currentTool = 'pen';
-    let tapCount = 0;
-    let tapTimer = null;
-    let isSpeakLocked = false;
-    let strokeHistories = [[], [], [], [], [], []];
-    let globalPenWidth = 6;
+    const CELL_MODES = ['trace', 'trace', 'fade', 'fade', 'blank', 'blank'];
+    const STORAGE_KEY_SETTINGS = 'sp_kanji_g1_settings_v1';
+    const STORAGE_KEY_HISTORY = 'sp_kanji_g1_history_v1';
+    const MAX_HISTORY_ITEMS = 40;
+
+    /* ======================================================================
+       4. アプリ状態管理・LocalStorage永続化
+       ====================================================================== */
+    let appSettings = {
+      penWidth: 8,
+      soundEnabled: true,
+      bgColor: '#fffbeb'
+    };
 
     let savedHistories = [];
-    try {
-      const localData = localStorage.getItem('kanji_practice_history');
-      if (localData) {
-        savedHistories = JSON.parse(localData);
-      }
-    } catch(e) {
-      console.error('履歴の読み込みに失敗しました:', e);
-    }
+    let selectedKanjiIds = [];
+    let currentPracticeIndex = 0;
+    let currentTool = 'pen';
+    let cellCompletedFlags = new Array(6).fill(false);
+    let allCellsDoneSoundPlayed = false;
+    let isSpeakingLocked = false;
 
-    function saveToLocalStorage() {
+    function loadPersistentData() {
       try {
-        localStorage.setItem('kanji_practice_history', JSON.stringify(savedHistories));
-      } catch(e) {
-        console.error('保存できませんでした:', e);
+        const s = localStorage.getItem(STORAGE_KEY_SETTINGS);
+        if (s) appSettings = { ...appSettings, ...JSON.parse(s) };
+        const h = localStorage.getItem(STORAGE_KEY_HISTORY);
+        if (h) savedHistories = JSON.parse(h);
+      } catch (e) {
+        console.warn('LocalStorage load error:', e);
+      }
+      applySettingsToUI();
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(appSettings));
+      } catch (e) {
+        console.warn('Settings save error:', e);
       }
     }
 
-    function openSettingsModal() {
-      document.getElementById('pen-width-slider').value = globalPenWidth;
-      updatePenWidthPreview(globalPenWidth);
-      document.getElementById('settings-overlay').style.display = 'flex';
+    function saveHistories() {
+      try {
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(savedHistories));
+      } catch (e) {
+        console.warn('History save error:', e);
+      }
     }
 
-    function closeSettingsModal() {
-      document.getElementById('settings-overlay').style.display = 'none';
-    }
+    /* ======================================================================
+       5. 画面遷移・トリプルタップ誤操作防止ハンドラ
+       ====================================================================== */
+    const tripleTapState = new WeakMap();
 
-    function updatePenWidthPreview(val) {
-      globalPenWidth = parseInt(val, 10);
-      const circle = document.getElementById('pen-preview-circle');
-      circle.style.width = `${globalPenWidth}px`;
-      circle.style.height = `${globalPenWidth}px`;
-    }
+    function handleTripleTap(btnEl, callback) {
+      let state = tripleTapState.get(btnEl) || { count: 0, timer: null };
+      state.count++;
+      clearTimeout(state.timer);
 
-    function handleTripleTap(buttonElement, callback) {
-      tapCount++;
-      if(tapCount === 1) buttonElement.style.backgroundColor = '#fed7aa';
-      if(tapCount === 2) buttonElement.style.backgroundColor = '#ffedd5';
-      clearTimeout(tapTimer);
-      if (tapCount === 3) {
-        tapCount = 0;
-        buttonElement.style.backgroundColor = '';
+      const dots = btnEl.querySelectorAll('.dot');
+      dots.forEach((d, i) => d.classList.toggle('filled', i < state.count));
+
+      if (state.count >= 3) {
+        state.count = 0;
+        dots.forEach(d => d.classList.remove('filled'));
+        tripleTapState.set(btnEl, state);
         callback();
       } else {
-        tapTimer = setTimeout(() => {
-          tapCount = 0;
-          buttonElement.style.backgroundColor = '';
-        }, 400);
+        state.timer = setTimeout(() => {
+          state.count = 0;
+          dots.forEach(d => d.classList.remove('filled'));
+        }, 650);
+        tripleTapState.set(btnEl, state);
       }
     }
 
-    function setTool(tool) {
-      currentTool = tool;
-      document.getElementById('tool-pen').classList.toggle('active', tool === 'pen');
-      document.getElementById('tool-eraser').classList.toggle('active', tool === 'eraser');
+    function switchScreen(screenName) {
+      // 画面遷移時は残存オブジェクトや音声を確実にクリーンアップ
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById(`screen-${screenName}`);
+      if (target) target.classList.add('active');
     }
 
-    function changeScreen(phase) {
-      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-      if(phase === 'HOME') document.getElementById('screen-home').classList.add('active');
-      if(phase === 'KANJI_LIST') {
-        document.getElementById('screen-list').classList.add('active');
-        renderKanjiList();
-      }
-      if(phase === 'PRACTICE') document.getElementById('screen-practice').classList.add('active');
-      if(phase === 'HISTORY_GALLERY') document.getElementById('screen-history-gallery').classList.add('active');
+    function handleStartApp() {
+      unlockAudio();
+      renderKanjiList();
+      switchScreen('list');
     }
 
-    function goToTransit() {
-      if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-      changeScreen('KANJI_LIST');
+    function resetSession() {
+      const grid = document.getElementById('practice-board-grid');
+      if (grid) grid.innerHTML = '';
+      cellCompletedFlags = new Array(6).fill(false);
+      allCellsDoneSoundPlayed = false;
     }
 
+    /* ======================================================================
+       6. 漢字選択画面ロジック
+       ====================================================================== */
     function renderKanjiList() {
-      const box = document.getElementById('kanji-selector-box');
-      box.innerHTML = '';
-      
+      const container = document.getElementById('kanji-list-container');
+      container.innerHTML = '';
+
       GENRES.forEach(genre => {
-        const genreKanji = UNIQUE_KANJI_DATA.filter(k => k.genre === genre);
-        if (genreKanji.length === 0) return;
-        
-        const section = document.createElement('div');
-        section.className = 'genre-section';
-        
-        const title = document.createElement('h3');
-        title.className = 'genre-title';
-        title.innerText = genre;
-        section.appendChild(title);
-        
+        const list = KANJI_DATA.filter(k => k.genre === genre);
+        if (list.length === 0) return;
+
+        const block = document.createElement('div');
+        block.className = 'genre-block';
+
+        const label = document.createElement('h3');
+        label.className = 'genre-label';
+        label.textContent = genre;
+        block.appendChild(label);
+
         const grid = document.createElement('div');
-        grid.className = 'grid-kanji';
-        
-        genreKanji.forEach(k => {
+        grid.className = 'kanji-grid';
+
+        list.forEach(item => {
           const btn = document.createElement('button');
-          btn.className = 'btn-kanji' + (selectedIds.includes(k.id) ? ' selected' : '');
-          btn.innerText = k.char;
-          btn.onclick = () => {
-            if(selectedIds.includes(k.id)) selectedIds = selectedIds.filter(id => id !== k.id);
-            else selectedIds.push(k.id);
-            renderKanjiList();
-            updateStartButtonState();
-          };
+          btn.className = 'btn-kanji-tile' + (selectedKanjiIds.includes(item.id) ? ' selected' : '');
+          btn.textContent = item.char;
+          // タップした瞬間に反応する pointerdown を採用
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (selectedKanjiIds.includes(item.id)) {
+              selectedKanjiIds = selectedKanjiIds.filter(id => id !== item.id);
+              btn.classList.remove('selected');
+            } else {
+              selectedKanjiIds.push(item.id);
+              btn.classList.add('selected');
+            }
+            updateStartPracticeButton();
+          });
           grid.appendChild(btn);
         });
-        
-        section.appendChild(grid);
-        box.appendChild(section);
+
+        block.appendChild(grid);
+        container.appendChild(block);
       });
+
+      updateStartPracticeButton();
     }
 
     function selectAllKanji() {
-      selectedIds = UNIQUE_KANJI_DATA.map(k => k.id);
+      selectedKanjiIds = KANJI_DATA.map(k => k.id);
       renderKanjiList();
-      updateStartButtonState();
     }
 
     function clearAllKanji() {
-      selectedIds = [];
+      selectedKanjiIds = [];
       renderKanjiList();
-      updateStartButtonState();
     }
 
-    function updateStartButtonState() {
-      const startBtn = document.getElementById('btn-start-practice');
-      if(selectedIds.length > 0) {
-        startBtn.disabled = false;
-        startBtn.style.backgroundColor = '#10b981';
-        startBtn.style.color = 'white';
-        startBtn.style.cursor = 'pointer';
-        startBtn.innerText = `れんしゅうを はじめる (${selectedIds.length}文字)`;
-      } else {
-        startBtn.disabled = true;
-        startBtn.style.backgroundColor = '#cbd5e1';
-        startBtn.style.color = '#64748b';
-        startBtn.style.cursor = 'not-allowed';
-        startBtn.innerText = 'れんしゅうを はじめる (0文字)';
-      }
+    function updateStartPracticeButton() {
+      const btn = document.getElementById('btn-start-practice');
+      const count = selectedKanjiIds.length;
+      btn.disabled = count === 0;
+      btn.textContent = `れんしゅうを はじめる (${count}もじ)`;
     }
 
+    /* ======================================================================
+       7. 練習画面ロジック（6マス描画・マルチタッチ排他制御・即時フィードバック）
+       ====================================================================== */
     function startPractice() {
-      currentIndex = 0;
-      setTool('pen');
-      initPracticePage();
-      changeScreen('PRACTICE');
+      if (selectedKanjiIds.length === 0) return;
+      currentPracticeIndex = 0;
+      selectTool('pen');
+      switchScreen('practice');
+      // レイアウト確定後にキャンバスを初期化
+      requestAnimationFrame(() => initPracticeBoard());
     }
 
-    function speak(text) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const cleanText = text.replace(/[\(\)（）]/g, "");
-        const u = new SpeechSynthesisUtterance(cleanText);
-        u.lang = 'ja-JP'; u.rate = 0.8;
-        window.speechSynthesis.speak(u);
-      }
+    function selectTool(tool) {
+      currentTool = tool;
+      document.getElementById('btn-tool-pen').classList.toggle('active', tool === 'pen');
+      document.getElementById('btn-tool-eraser').classList.toggle('active', tool === 'eraser');
     }
 
-    function triggerMasterSpeak() {
-      if (isSpeakLocked) return;
-      const currentKanji = UNIQUE_KANJI_DATA.find(k => k.id === selectedIds[currentIndex]);
-      if (!currentKanji) return;
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[\(\)（）]/g, '');
+      const uttr = new SpeechSynthesisUtterance(clean);
+      uttr.lang = 'ja-JP';
+      uttr.rate = 0.85;
+      window.speechSynthesis.speak(uttr);
+    }
 
-      let speakText = currentKanji.reading;
-      if (currentKanji.reading2) {
-        speakText += `、${currentKanji.reading2}`;
-      }
-      speak(speakText);
+    function speakCurrentKanji() {
+      if (isSpeakingLocked) return;
+      const item = KANJI_DATA.find(k => k.id === selectedKanjiIds[currentPracticeIndex]);
+      if (!item) return;
 
-      isSpeakLocked = true;
-      const speakBtn = document.getElementById('btn-master-speak');
-      if (speakBtn) speakBtn.disabled = true;
+      const text = item.reading2 ? `${item.reading}、${item.reading2}` : item.reading;
+      speakText(text);
 
+      isSpeakingLocked = true;
+      const btn = document.getElementById('btn-speak-reading');
+      if (btn) btn.disabled = true;
       setTimeout(() => {
-        isSpeakLocked = false;
-        if (speakBtn) speakBtn.disabled = false;
-      }, 2000);
+        isSpeakingLocked = false;
+        if (btn) btn.disabled = false;
+      }, 1800);
     }
 
-    function initPracticePage() {
-      cellStates = new Array(6).fill(false);
-      strokeHistories = [[], [], [], [], [], []];
-      document.getElementById('btn-next').style.display = 'none';
-      document.getElementById('text-guide').style.display = 'block';
+    function initPracticeBoard() {
+      resetSession();
+      const item = KANJI_DATA.find(k => k.id === selectedKanjiIds[currentPracticeIndex]);
+      if (!item) return;
 
-      const currentKanji = UNIQUE_KANJI_DATA.find(k => k.id === selectedIds[currentIndex]);
-      document.getElementById('practice-model').innerText = currentKanji.char;
-      
-      document.getElementById('practice-reading').innerText = currentKanji.reading;
-      
-      const reading2Element = document.getElementById('practice-reading2');
-      if (currentKanji.reading2) {
-        reading2Element.innerText = currentKanji.reading2;
-        reading2Element.style.display = 'block';
+      document.getElementById('practice-model-char').textContent = item.char;
+      document.getElementById('practice-reading-1').textContent = item.reading;
+
+      const r2El = document.getElementById('practice-reading-2');
+      if (item.reading2) {
+        r2El.textContent = item.reading2;
+        r2El.style.display = 'block';
       } else {
-        reading2Element.innerText = '';
-        reading2Element.style.display = 'none';
+        r2El.style.display = 'none';
       }
 
-      document.getElementById('practice-progress').innerText = `進捗: ${currentIndex + 1} / ${selectedIds.length}`;
-      
-      let startSpeakText = currentKanji.reading;
-      if (currentKanji.reading2) startSpeakText += `、${currentKanji.reading2}`;
-      speak(startSpeakText);
+      document.getElementById('practice-progress-text').textContent =
+        `${currentPracticeIndex + 1} / ${selectedKanjiIds.length} もじ`;
+      document.getElementById('practice-guide-msg').style.display = 'block';
+      document.getElementById('btn-next-kanji').style.display = 'none';
 
-      const container = document.getElementById('cells-container');
-      container.innerHTML = '';
-      
-      MODES.forEach((mode, idx) => {
+      // 開始時に自動読み上げ
+      const initialSpeech = item.reading2 ? `${item.reading}、${item.reading2}` : item.reading;
+      speakText(initialSpeech);
+
+      const grid = document.getElementById('practice-board-grid');
+      CELL_MODES.forEach((mode, idx) => {
         const cell = document.createElement('div');
-        cell.className = 'cell-container';
+        cell.className = 'cell-box';
+        cell.id = `cell-box-${idx}`;
+
         cell.innerHTML = `
-          <span class="cell-num">${idx + 1}</span>
-          <div class="canvas-area">
-            <div class="canvas-bg" id="bg-${idx}" style="display: ${mode === 'blank' ? 'none' : 'flex'}">${currentKanji.char}</div>
-            <div class="guide-h"></div><div class="guide-v"></div>
-            <canvas id="canvas-${idx}"></canvas>
+          <span class="cell-index">${idx + 1}</span>
+          <div class="canvas-wrapper">
+            <div class="quadrant-grid">
+              <div class="quad-tl"></div>
+              <div class="quad-tr"></div>
+              <div class="quad-bl"></div>
+              <div class="quad-br"></div>
+            </div>
+            <div class="canvas-guide-char" id="guide-char-${idx}" style="display:${mode === 'blank' ? 'none' : 'flex'}">${item.char}</div>
+            <div class="crosshair-h"></div>
+            <div class="crosshair-v"></div>
+            <canvas class="draw-canvas" id="draw-canvas-${idx}"></canvas>
           </div>
         `;
-        container.appendChild(cell);
-        setupCanvas(idx, mode);
+        grid.appendChild(cell);
+        setupCellCanvas(idx, mode);
+      });
+
+      // マスの実際の幅に合わせてガイド文字を大きくフィットさせる
+      requestAnimationFrame(adjustGuideFontSizes);
+    }
+
+    function adjustGuideFontSizes() {
+      document.querySelectorAll('.canvas-wrapper').forEach(wrapper => {
+        const guide = wrapper.querySelector('.canvas-guide-char');
+        if (guide && wrapper.clientWidth > 0) {
+          guide.style.fontSize = `${Math.floor(wrapper.clientWidth * 0.84)}px`;
+        }
       });
     }
 
-    function setupCanvas(idx, mode) {
-      const canvas = document.getElementById(`canvas-${idx}`);
-      canvas.width = 160; canvas.height = 160;
+    window.addEventListener('resize', adjustGuideFontSizes);
+
+    function setupCellCanvas(idx, mode) {
+      const canvas = document.getElementById(`draw-canvas-${idx}`);
+      const INTERNAL_SIZE = 240; // 高精細描画用内部解像度
+      canvas.width = INTERNAL_SIZE;
+      canvas.height = INTERNAL_SIZE;
+
       const ctx = canvas.getContext('2d');
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
 
-      let drawing = false;
-      let currentStroke = [];
+      // マルチタッチ・オブジェクト残留防止：1つのキャンバスにつき1本のpointerIdのみ排他制御
+      let activePointerId = null;
+      // 1画ずつ元に戻すためのストローク履歴スタック（ImageDataのスナップショット）
+      const strokeHistory = [];
+      let downTime = 0;
+      let downPos = null;
+      let maxMoveDist = 0;
+      let isCurrentStrokePen = false;
 
-      function start(e) {
-        e.preventDefault();
-        if(currentTool === 'pen' && mode === 'fade-on-touch') {
-          document.getElementById(`bg-${idx}`).style.opacity = '0';
-        }
-        drawing = true;
+      function getCanvasPoint(e) {
         const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        const pos = { x: clientX - rect.left, y: clientY - rect.top };
-        
-        ctx.beginPath(); 
-        ctx.moveTo(pos.x, pos.y);
-
-        let lineWidth = globalPenWidth; 
-        let isEraser = false;
-        if (currentTool === 'eraser') {
-          ctx.globalCompositeOperation = 'destination-out';
-          lineWidth = 20; 
-          isEraser = true;
-        } else {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.strokeStyle = '#333333';
-        }
-        ctx.lineWidth = lineWidth;
-
-        currentStroke = {
-          isEraser: isEraser,
-          lineWidth: lineWidth,
-          points: [pos]
+        const scaleX = INTERNAL_SIZE / rect.width;
+        const scaleY = INTERNAL_SIZE / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY
         };
       }
 
-      function move(e) {
-        if(!drawing) return;
+      canvas.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        const pos = { x: clientX - rect.left, y: clientY - rect.top };
-        
-        ctx.lineTo(pos.x, pos.y); 
-        ctx.stroke();
-        currentStroke.points.push(pos);
-      }
+        if (activePointerId !== null) return; // 他の指が描画中なら無視
+        activePointerId = e.pointerId;
+        canvas.setPointerCapture(e.pointerId);
 
-      function end() {
-        if(!drawing) return;
-        drawing = false; 
-        ctx.closePath();
-        
-        if(mode === 'fade-on-touch') {
-          document.getElementById(`bg-${idx}`).style.opacity = '1';
+        const pt = getCanvasPoint(e);
+        downTime = performance.now();
+        downPos = pt;
+        maxMoveDist = 0;
+        isCurrentStrokePen = (currentTool === 'pen');
+
+        // 描画開始前のキャンバス状態を履歴に保存（最大30画分）
+        strokeHistory.push(ctx.getImageData(0, 0, INTERNAL_SIZE, INTERNAL_SIZE));
+        if (strokeHistory.length > 30) strokeHistory.shift();
+
+        if (isCurrentStrokePen && mode === 'fade') {
+          const guide = document.getElementById(`guide-char-${idx}`);
+          if (guide) guide.style.opacity = '0';
         }
 
-        if(currentStroke.points.length > 0) {
-          strokeHistories[idx].push(currentStroke);
-        }
-        checkWritten(idx);
-      }
-
-      canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move);
-      canvas.addEventListener('mouseup', end); canvas.addEventListener('mouseleave', end);
-      canvas.addEventListener('touchstart', start, {passive: false}); canvas.addEventListener('touchmove', move, {passive: false});
-      canvas.addEventListener('touchend', end);
-    }
-
-    function redrawCanvas(idx) {
-      const canvas = document.getElementById(`canvas-${idx}`);
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 160, 160);
-
-      strokeHistories[idx].forEach(stroke => {
-        if (stroke.points.length === 0) return;
         ctx.beginPath();
-        if (stroke.isEraser) {
-          ctx.globalCompositeOperation = 'destination-out';
-        } else {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.strokeStyle = '#333333';
-        }
-        ctx.lineWidth = stroke.lineWidth;
-        ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
-        for (let i = 1; i < stroke.points.length; i++) {
-          ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
-        }
+        ctx.moveTo(pt.x, pt.y);
+        // 点打ちだけでも描画されるように微小ラインを引く
+        ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+        applyBrushStyle(ctx);
         ctx.stroke();
-        ctx.closePath();
       });
-    }
 
-    function checkWritten(idx) {
-      const canvas = document.getElementById(`canvas-${idx}`);
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.getImageData(0, 0, 160, 160).data;
-      let count = 0;
-      for (let i = 3; i < imgData.length; i += 4) { if (imgData[i] > 0) count++; }
-      cellStates[idx] = count > 50;
-      updateFooter();
-    }
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePointerId) return;
+        e.preventDefault();
+        const pt = getCanvasPoint(e);
+        if (downPos) {
+          const dist = Math.hypot(pt.x - downPos.x, pt.y - downPos.y);
+          if (dist > maxMoveDist) maxMoveDist = dist;
+        }
+        applyBrushStyle(ctx);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+      });
 
-    function updateFooter() {
-      const allDone = cellStates.every(s => s === true);
-      const nextBtn = document.getElementById('btn-next');
-      const guideText = document.getElementById('text-guide');
-      
-      if(allDone) {
-        nextBtn.innerText = currentIndex === selectedIds.length - 1 ? 'できた！！おわる 🎉' : 'つぎの かんじへ ➡️';
-        nextBtn.style.display = 'block';
-        guideText.style.display = 'none';
-      } else {
-        nextBtn.style.display = 'none';
-        guideText.style.display = 'block';
-      }
-    }
+      function endPointer(e) {
+        if (e.pointerId !== activePointerId) return;
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+        activePointerId = null;
 
-    function captureAndNextKanji() {
-      const currentKanji = UNIQUE_KANJI_DATA.find(k => k.id === selectedIds[currentIndex]);
-      const virtualCanvas = document.createElement('canvas');
-      virtualCanvas.width = 600;
-      virtualCanvas.height = 450;
-      const vCtx = virtualCanvas.getContext('2d');
+        // ペンが画面から離れたら、フェードモードの薄いお手本文字を再表示する
+        if (mode === 'fade') {
+          const guide = document.getElementById(`guide-char-${idx}`);
+          if (guide) guide.style.opacity = '1';
+        }
 
-      vCtx.fillStyle = '#ffffff';
-      vCtx.fillRect(0, 0, 600, 450);
+        const duration = performance.now() - downTime;
+        // 移動距離が小さく（10px未満）、かつ短時間（260ms未満）なら「短いタップ」と判定
+        const isShortTap = (maxMoveDist < 10 && duration < 260);
 
-      vCtx.fillStyle = '#b45309';
-      // キャンバス保存用のフォント名も Klee One に変更
-      vCtx.font = 'bold 28px "Klee One", sans-serif';
-      vCtx.fillText(`「${currentKanji.char}」の れんしゅう`, 30, 45);
-
-      vCtx.fillStyle = '#64748b';
-      vCtx.font = '16px "Klee One", sans-serif';
-      let historyReadingText = `よみかた: ${currentKanji.reading}`;
-      if(currentKanji.reading2) historyReadingText += `, ${currentKanji.reading2}`;
-      vCtx.fillText(historyReadingText, 320, 42);
-
-      vCtx.strokeStyle = '#e2e8f0';
-      vCtx.lineWidth = 2;
-      vCtx.beginPath(); vCtx.moveTo(20, 65); vCtx.lineTo(580, 65); vCtx.stroke();
-
-      for (let i = 0; i < 6; i++) {
-        const originalCanvas = document.getElementById(`canvas-${i}`);
-        if (originalCanvas) {
-          const col = i % 3;
-          const row = Math.floor(i / 3);
-          const x = 30 + col * 190;
-          const y = 90 + row * 170;
-
-          vCtx.strokeStyle = '#cbd5e1';
-          vCtx.lineWidth = 1;
-          vCtx.strokeRect(x, y, 160, 160);
-
-          vCtx.fillStyle = '#94a3b8';
-          vCtx.font = 'bold 14px "Klee One", sans-serif';
-          vCtx.fillText(i + 1, x + 8, y + 18);
-
-          if (MODES[i] !== 'blank') {
-            vCtx.fillStyle = '#e2e8f0';
-            vCtx.font = '110px "Klee One", serif';
-            vCtx.textAlign = 'center';
-            vCtx.textBaseline = 'middle';
-            vCtx.fillText(currentKanji.char, x + 80, y + 80);
-            vCtx.textAlign = 'left'; vCtx.textBaseline = 'alphabetic';
+        if (isCurrentStrokePen && isShortTap) {
+          // 今回のタップで描かれた微小な点を戻し、さらに1つ前の筆跡を消去（アンドゥ）
+          const beforeTapState = strokeHistory.pop();
+          if (beforeTapState) {
+            ctx.putImageData(beforeTapState, 0, 0);
+          }
+          if (strokeHistory.length > 0) {
+            const prevStrokeState = strokeHistory.pop();
+            ctx.putImageData(prevStrokeState, 0, 0);
+            playUndoTapSound();
           }
 
-          vCtx.strokeStyle = '#f1f5f9';
-          vCtx.setLineDash([4, 4]);
-          vCtx.beginPath(); vCtx.moveTo(x + 80, y); vCtx.lineTo(x + 80, y + 160); vCtx.stroke();
-          vCtx.beginPath(); vCtx.moveTo(x, y + 80); vCtx.lineTo(x + 160, y + 80); vCtx.stroke();
-          vCtx.setLineDash([]);
+          // すべての画が消えて空になった場合は未完了状態に戻す
+          if (isCanvasMostlyEmpty(ctx, INTERNAL_SIZE)) {
+            cellCompletedFlags[idx] = false;
+          }
+          checkAllCellsCompleted();
+          return;
+        }
 
-          vCtx.drawImage(originalCanvas, x, y);
+        if (currentTool === 'pen') {
+          // 1マスごとの完了演出・音は出さず、書き込まれたフラグのみ記録
+          cellCompletedFlags[idx] = true;
+          checkAllCellsCompleted();
+        } else if (currentTool === 'eraser') {
+          // 消しゴムで消された場合はキャンバスが空になったか簡易判定
+          if (isCanvasMostlyEmpty(ctx, INTERNAL_SIZE)) {
+            cellCompletedFlags[idx] = false;
+            checkAllCellsCompleted();
+          }
         }
       }
 
-      const imgDataUrl = virtualCanvas.toDataURL('image/png');
-      const now = new Date();
-      
-      const dateString = `${now.getMonth() + 1}月${now.getDate()}日`;
-      const timeString = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-
-      savedHistories.unshift({
-        char: currentKanji.char,
-        reading: currentKanji.reading,
-        imageSrc: imgDataUrl,
-        dateLabel: dateString,
-        timeLabel: timeString
-      });
-
-      if (savedHistories.length > MAX_HISTORY_COUNT) {
-        savedHistories = savedHistories.slice(0, MAX_HISTORY_COUNT);
-      }
-
-      saveToLocalStorage();
-      nextKanji();
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
     }
 
-    function nextKanji() {
-      if (currentIndex < selectedIds.length - 1) {
-        currentIndex++;
-        initPracticePage();
+    function applyBrushStyle(ctx) {
+      if (currentTool === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.lineWidth = 26;
       } else {
-        alert('ぜんぶクリア！よくがんばったね！💮');
-        exitAndResetKanji();
-        changeScreen('KANJI_LIST');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = appSettings.penWidth * 1.4;
       }
     }
 
-    function exitAndResetKanji() {
-      selectedIds = [];
-      updateStartButtonState();
+    function isCanvasMostlyEmpty(ctx, size) {
+      const data = ctx.getImageData(0, 0, size, size).data;
+      let nonTransparent = 0;
+      for (let i = 3; i < data.length; i += 16) {
+        if (data[i] > 20) nonTransparent++;
+        if (nonTransparent > 15) return false;
+      }
+      return true;
     }
 
-    function openHistoryGallery() {
-      changeScreen('HISTORY_GALLERY');
-      const grid = document.getElementById('gallery-items-grid');
-      grid.innerHTML = '';
+    function checkAllCellsCompleted() {
+      const allDone = cellCompletedFlags.every(Boolean);
+      const nextBtn = document.getElementById('btn-next-kanji');
+      const guideMsg = document.getElementById('practice-guide-msg');
+
+      if (allDone) {
+        guideMsg.style.display = 'none';
+        nextBtn.style.display = 'block';
+        const isLast = currentPracticeIndex >= selectedKanjiIds.length - 1;
+        nextBtn.textContent = isLast ? 'おわりにする 🎉' : 'つぎの かんじへ ➡️';
+
+        if (!allCellsDoneSoundPlayed) {
+          allCellsDoneSoundPlayed = true;
+          playKanjiCompleteFanfare();
+        }
+      } else {
+        guideMsg.style.display = 'block';
+        nextBtn.style.display = 'none';
+      }
+    }
+
+    /* ======================================================================
+       8. 練習結果のキャプチャ保存＆次の漢字へ
+       ====================================================================== */
+    function completeCurrentKanji() {
+      capturePracticeSnapshot();
+
+      if (currentPracticeIndex < selectedKanjiIds.length - 1) {
+        currentPracticeIndex++;
+        selectTool('pen');
+        initPracticeBoard();
+      } else {
+        resetSession();
+        showSimpleModal('ぜんぶの かんじが おわりました！よく がんばったね！🎉', () => {
+          switchScreen('home');
+        });
+      }
+    }
+
+    function capturePracticeSnapshot() {
+      try {
+        const item = KANJI_DATA.find(k => k.id === selectedKanjiIds[currentPracticeIndex]);
+        if (!item) return;
+
+        // 3x2の6マスを1枚の合成画像にまとめる
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = 660;
+        outCanvas.height = 460;
+        const octx = outCanvas.getContext('2d');
+
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+        octx.fillStyle = '#b45309';
+        octx.font = 'bold 24px sans-serif';
+        octx.fillText(`かんじ：「${item.char}」 (${item.reading})`, 20, 34);
+
+        for (let i = 0; i < 6; i++) {
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const x = 20 + col * 210;
+          const y = 50 + row * 200;
+
+          octx.strokeStyle = '#cbd5e1';
+          octx.lineWidth = 2;
+          octx.strokeRect(x, y, 190, 190);
+
+          const srcCanvas = document.getElementById(`draw-canvas-${i}`);
+          if (srcCanvas) {
+            octx.drawImage(srcCanvas, x, y, 190, 190);
+          }
+        }
+
+        const now = new Date();
+        const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        savedHistories.unshift({
+          char: item.char,
+          reading: item.reading,
+          date: dateStr,
+          imageData: outCanvas.toDataURL('image/jpeg', 0.75)
+        });
+
+        if (savedHistories.length > MAX_HISTORY_ITEMS) {
+          savedHistories = savedHistories.slice(0, MAX_HISTORY_ITEMS);
+        }
+        saveHistories();
+      } catch (e) {
+        console.warn('Snapshot failed:', e);
+      }
+    }
+
+    /* ======================================================================
+       9. りれきギャラリー画面
+       ====================================================================== */
+    function openHistoryScreen() {
+      renderHistoryGrid();
+      switchScreen('history');
+    }
+
+    function renderHistoryGrid() {
+      const container = document.getElementById('history-grid-container');
+      container.innerHTML = '';
 
       if (savedHistories.length === 0) {
-        grid.innerHTML = `<div class="gallery-empty">まだ練習の履歴がありません。<br>練習が終わるとここに自動で保存されるよ！✨</div>`;
+        container.innerHTML = '<div class="empty-notice">まだ りれきが ありません</div>';
         return;
       }
 
-      savedHistories.forEach((item, index) => {
-        const itemDiv = document.createElement('div');
-        itemDiv.className = 'gallery-item';
-        itemDiv.onclick = () => openOverlay(item);
-        itemDiv.innerHTML = `
-          <img src="${item.imageSrc}" alt="${item.char}">
-          <div class="gallery-item-label">${item.char}<br><span style="font-size:10px;color:#64748b;">${item.dateLabel} ${item.timeLabel}</span></div>
+      savedHistories.forEach((entry) => {
+        const card = document.createElement('div');
+        card.className = 'history-card';
+        card.innerHTML = `
+          <img src="${entry.imageData}" alt="${entry.char}">
+          <div class="history-caption">「${entry.char}」 ${entry.date}</div>
         `;
-        grid.appendChild(itemDiv);
+        card.addEventListener('click', () => {
+          openImageModal(entry.imageData, `「${entry.char}」（${entry.reading}） - ${entry.date}`);
+        });
+        container.appendChild(card);
       });
     }
 
-    function clearHistoryGallery() {
-      if (confirm('これまで練習したりれきをぜんぶ消してもいいですか？')) {
+    function confirmClearHistory() {
+      if (savedHistories.length === 0) return;
+      showConfirmModal('りれきを すべて けしますか？', () => {
         savedHistories = [];
-        saveToLocalStorage();
-        openHistoryGallery();
+        saveHistories();
+        renderHistoryGrid();
+      });
+    }
+
+    /* ======================================================================
+       10. 設定画面（左右分割リアルタイムプレビュー）
+       ====================================================================== */
+    function openSettingsScreen() {
+      applySettingsToUI();
+      switchScreen('settings');
+    }
+
+    function applySettingsToUI() {
+      document.body.style.backgroundColor = appSettings.bgColor;
+      document.getElementById('input-pen-width').value = appSettings.penWidth;
+      document.getElementById('setting-pen-val').textContent = appSettings.penWidth;
+      document.getElementById('settings-preview-stroke').style.height = `${appSettings.penWidth}px`;
+
+      document.getElementById('opt-sound-on').classList.toggle('active', appSettings.soundEnabled);
+      document.getElementById('opt-sound-off').classList.toggle('active', !appSettings.soundEnabled);
+
+      document.getElementById('opt-bg-cream').classList.toggle('active', appSettings.bgColor === '#fffbeb');
+      document.getElementById('opt-bg-white').classList.toggle('active', appSettings.bgColor === '#ffffff');
+      document.getElementById('opt-bg-mint').classList.toggle('active', appSettings.bgColor === '#f0fdf4');
+    }
+
+    function updatePenSetting(val) {
+      appSettings.penWidth = parseInt(val, 10);
+      applySettingsToUI();
+      saveSettings();
+    }
+
+    function updateSoundSetting(enabled) {
+      appSettings.soundEnabled = enabled;
+      applySettingsToUI();
+      saveSettings();
+      if (enabled) {
+        unlockAudio();
+        playCellSuccessSound();
       }
     }
 
-    function openOverlay(item) {
-      document.getElementById('overlay-img').src = item.imageSrc;
-      document.getElementById('overlay-label').innerText = `「${item.char}」の練習結果（${item.dateLabel} ${item.timeLabel}）`;
-      document.getElementById('gallery-overlay').style.display = 'flex';
+    function updateBgSetting(color) {
+      appSettings.bgColor = color;
+      applySettingsToUI();
+      saveSettings();
     }
 
-    function closeOverlay() {
-      document.getElementById('gallery-overlay').style.display = 'none';
+    function confirmResetAllData() {
+      showConfirmModal('せっていと りれきを すべて しょきか しますか？', () => {
+        localStorage.removeItem(STORAGE_KEY_SETTINGS);
+        localStorage.removeItem(STORAGE_KEY_HISTORY);
+        appSettings = { penWidth: 8, soundEnabled: true, bgColor: '#fffbeb' };
+        savedHistories = [];
+        applySettingsToUI();
+      });
     }
 
-    let longTapTimer = null;
-    const bgPanel = document.getElementById('practice-bg-panel');
+    /* ======================================================================
+       11. カスタムモーダル制御（alert / confirm の完全代替）
+       ====================================================================== */
+    function openImageModal(src, caption) {
+      const modal = document.getElementById('custom-modal');
+      const img = document.getElementById('modal-image');
+      const msg = document.getElementById('modal-message');
+      const btns = document.getElementById('modal-buttons');
 
-    function startLongTapCheck(e) {
-      if (e.target.tagName === 'CANVAS' || e.target.tagName === 'BUTTON' || e.target.closest('button')) {
-        return;
-      }
-      clearTimeout(longTapTimer);
-      longTapTimer = setTimeout(() => {
-        undoLastStrokeGlobal();
-      }, 1000);
+      img.src = src;
+      img.style.display = 'block';
+      msg.textContent = caption;
+      btns.innerHTML = `<button class="btn-primary" onclick="closeModal()" style="padding:12px 36px; font-size:18px;">とじる</button>`;
+      modal.classList.add('open');
     }
 
-    function cancelLongTapCheck() {
-      clearTimeout(longTapTimer);
+    function showSimpleModal(text, onOk) {
+      const modal = document.getElementById('custom-modal');
+      const img = document.getElementById('modal-image');
+      const msg = document.getElementById('modal-message');
+      const btns = document.getElementById('modal-buttons');
+
+      img.style.display = 'none';
+      msg.textContent = text;
+      btns.innerHTML = '';
+
+      const okBtn = document.createElement('button');
+      okBtn.className = 'btn-primary';
+      okBtn.style.padding = '14px 40px';
+      okBtn.style.fontSize = '20px';
+      okBtn.textContent = 'はい';
+      okBtn.onclick = () => {
+        closeModal();
+        if (onOk) onOk();
+      };
+      btns.appendChild(okBtn);
+      modal.classList.add('open');
     }
 
-    function undoLastStrokeGlobal() {
-      let targetCellIdx = -1;
-      for (let i = 0; i < 6; i++) {
-        if (strokeHistories[i].length > 0) {
-          targetCellIdx = i;
-        }
-      }
-      if (targetCellIdx !== -1) {
-        strokeHistories[targetCellIdx].pop();
-        redrawCanvas(targetCellIdx);
-        checkWritten(targetCellIdx);
-        if (navigator.vibrate) navigator.vibrate(50);
-      }
+    function showConfirmModal(text, onConfirm) {
+      const modal = document.getElementById('custom-modal');
+      const img = document.getElementById('modal-image');
+      const msg = document.getElementById('modal-message');
+      const btns = document.getElementById('modal-buttons');
+
+      img.style.display = 'none';
+      msg.textContent = text;
+      btns.innerHTML = '';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'btn-secondary';
+      cancelBtn.textContent = 'やめる';
+      cancelBtn.onclick = closeModal;
+
+      const yesBtn = document.createElement('button');
+      yesBtn.className = 'btn-pill danger';
+      yesBtn.style.padding = '14px 28px';
+      yesBtn.style.fontSize = '18px';
+      yesBtn.textContent = 'けす';
+      yesBtn.onclick = () => {
+        closeModal();
+        if (onConfirm) onConfirm();
+      };
+
+      btns.appendChild(cancelBtn);
+      btns.appendChild(yesBtn);
+      modal.classList.add('open');
     }
 
-    bgPanel.addEventListener('mousedown', startLongTapCheck);
-    bgPanel.addEventListener('mouseup', cancelLongTapCheck);
-    bgPanel.addEventListener('mouseleave', cancelLongTapCheck);
-    bgPanel.addEventListener('touchstart', startLongTapCheck);
-    bgPanel.addEventListener('touchend', cancelLongTapCheck);
+    function closeModal() {
+      document.getElementById('custom-modal').classList.remove('open');
+    }
 
+    // 起動時に永続データを読み込み
+    window.addEventListener('DOMContentLoaded', loadPersistentData);
   </script>
 </body>
 </html>
