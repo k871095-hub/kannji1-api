@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>かんじ れんしゅう あぷり</title>
+  <title>かんじれんしゅう（１年生）</title>
 
   <!-- Klee One フォント -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -169,7 +169,7 @@
       flex-direction: column;
       align-items: center;
       box-shadow: 0 10px 25px rgba(217, 119, 6, 0.08);
-      max-width: 600px;
+      max-width: 640px;
       width: 100%;
     }
     .app-title {
@@ -713,16 +713,19 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    /* 設定画面の選択肢ボタン：文字幅を基準にサイズを確保し、収まらない場合は次の行へ折り返してはみ出しを防止 */
     .btn-opt {
-      flex: 1;
+      flex: 1 1 auto;
       min-width: 72px;
-      padding: 11px 10px;
+      max-width: 100%;
+      padding: 11px 14px;
       border-radius: 12px;
       border: 2px solid #cbd5e1;
       background-color: #ffffff;
       font-size: 15px;
       font-weight: 600;
       color: #475569;
+      text-align: center;
       white-space: nowrap;
     }
     .btn-opt.active {
@@ -870,7 +873,7 @@
   <!-- ① スタート画面（ホーム画面） -->
   <section id="screen-home" class="screen active">
     <div class="home-card">
-      <h1 class="app-title">かんじ れんしゅう あぷり</h1>
+      <h1 class="app-title">かんじれんしゅう（１年生）</h1>
       <button class="btn-primary home-start-btn" onclick="handleStartApp()">スタート 🚀</button>
       <div class="home-sub-actions">
         <button class="btn-history" onclick="openHistoryScreen()">りれき 📷</button>
