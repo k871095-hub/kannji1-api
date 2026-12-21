@@ -466,7 +466,7 @@
       overflow: hidden;
       transition: background-color 0.2s ease, border-color 0.2s ease;
     }
-    /* 4分の1以上の書き込みで自動消去されたときの控えめな視覚フィードバック */
+    /* しきい値以上の書き込みで自動消去されたときの控えめな視覚フィードバック */
     @keyframes cellOverfillShake {
       0%, 100% { transform: translateX(0); }
       20% { transform: translateX(-6px); }
@@ -1008,12 +1008,12 @@
 
         <!-- お絵描き防止（自動消去しきい値）設定 -->
         <div class="setting-item">
-          <label>🚫 おえかき ぼうし（<span id="setting-overfill-val">4ぶんの1 いじょう で けす（約25%）</span>）</label>
+          <label>🚫 おえかき ぼうし（<span id="setting-overfill-val">5ぶんの1 いじょう で けす（約20%）</span>）</label>
           <div class="option-group">
             <button id="opt-overfill-2" class="btn-opt" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(2)">1/2</button>
             <button id="opt-overfill-3" class="btn-opt" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(3)">1/3</button>
-            <button id="opt-overfill-4" class="btn-opt active" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(4)">1/4</button>
-            <button id="opt-overfill-5" class="btn-opt" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(5)">1/5</button>
+            <button id="opt-overfill-4" class="btn-opt" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(4)">1/4</button>
+            <button id="opt-overfill-5" class="btn-opt active" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(5)">1/5</button>
             <button id="opt-overfill-6" class="btn-opt" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(6)">1/6</button>
             <button id="opt-overfill-0" class="btn-opt" style="min-width: 56px; padding: 11px 6px;" onclick="updateOverfillDenominator(0)">なし</button>
           </div>
@@ -1399,7 +1399,7 @@
     const DEFAULT_PENCIL_IMG_SRC = 'image_df0468.png';
     const MAX_HISTORY_ITEMS = 40;
     const DEFAULT_GUIDE_MESSAGE = '6この ます ぜんぶに かいてみよう！';
-    const DEFAULT_OVERFILL_DENOMINATOR = 4; // デフォルトは4分の1（25%）以上で自動消去
+    const DEFAULT_OVERFILL_DENOMINATOR = 5; // デフォルトは5分の1（20%）以上で自動消去
     const OVERFILL_DENOMINATORS = [2, 3, 4, 5, 6, 0]; // 0はOFF（消さない）
 
     /* ======================================================================
@@ -1439,7 +1439,7 @@
         console.warn('LocalStorage load error:', e);
       }
 
-      // 既存データに未定義または無効な値が入っている場合はデフォルト（4分の1）へ補完
+      // 既存データに未定義または無効な値が入っている場合はデフォルト（5分の1）へ補完
       const savedDenom = appSettings.overfillDenominator;
       if (
         savedDenom === null ||
